@@ -48,13 +48,14 @@ Each layer calls only the one below it. Controllers check the request, session a
 - Events sent while a browser is offline are lost, so every reconnect loads a full snapshot. The header says "Live" only after it arrives ([fleet-connection.ts](web/src/lib/fleet-connection.ts)).
 - Each fix and ride change carries a growing number. Late or repeated events, and older snapshots, never overwrite newer data.
 - While the socket is down, the dashboard polls every 5 seconds.
+- Sockets open with a single-use ticket that lasts 30 seconds, because the cookie does not reach an API on another site.
 - Commands include the version the dispatcher saw. If two dispatchers act on one driver, the second gets a conflict instead of overwriting the first.
 
 ### Security
 
 | OWASP Top 10:2025 | In this project |
 |---|---|
-| A01 Broken Access Control | The API checks session and role on every request. CSRF token and origin check on every change. Sockets check cookie and origin |
+| A01 Broken Access Control | The API checks session and role on every request. CSRF token and origin check on every change. Sockets need a single-use ticket and the right origin |
 | A02 Security Misconfiguration | Unsafe production settings stop the server. Security headers, one allowed origin |
 | A03 Supply Chain Failures | Lockfile, audit in CI and weekly, Dependabot, CI actions pinned to commits |
 | A04 Cryptographic Failures | scrypt at OWASP's cost, random 256-bit tokens, session ids stored hashed |
@@ -72,7 +73,7 @@ Each layer calls only the one below it. Controllers check the request, session a
 - The log marks events that need an alert but sends none. That needs a log service.
 - The web page's content security policy still allows inline scripts, which Next.js needs unless each request gets a nonce.
 - Every browser receives every driver. A larger fleet should send only the visible area.
-- The web app and API must share a site, such as `app.example.com` and `api.example.com`, for the cookie to work.
+- On a free host the API sleeps when idle, so the first sign-in can take about a minute, and restarting resets the database.
 - SQLite support in Node.js 22 is marked experimental and prints a warning.
 - There is no sign-up, password reset or multi-factor sign-in.
 

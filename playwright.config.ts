@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const server = { reuseExistingServer: !process.env.CI, timeout: 120_000 };
+const server = { reuseExistingServer: false, timeout: 120_000 };
 
 export default defineConfig({
   testDir: "e2e",

@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: live-fleet-map-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci
+    startCommand: npm start -w server
+    healthCheckPath: /health
+    buildFilter:
+      paths: [server/**, shared/**, package-lock.json, render.yaml]
+    envVars:
+      - { key: NODE_VERSION, value: 22.17.0 }
+      - { key: NODE_ENV, value: production }
+      - { key: WEB_ORIGIN, sync: false }
+      - { key: COOKIE_SECURE, value: "true" }
+      - { key: ALLOW_DEMO_USERS, value: "true" }
+      - { key: TRUST_PROXY_HOPS, value: "1" }
+      # One password hash at a time: each needs 128 MB, and the free instance has 512 MB.
+      - { key: UV_THREADPOOL_SIZE, value: "1" }

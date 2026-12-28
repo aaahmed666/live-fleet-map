@@ -1,7 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { DEMO_USERS } from "../server/src/seed.ts";
 
-const API = "http://localhost:4210";
+const API = "http://localhost:3210/api";
 
 /** An empty base map: drivers still render, without heavy tiles or a call to an outside service. */
 async function stubBaseMap(page: Page) {
