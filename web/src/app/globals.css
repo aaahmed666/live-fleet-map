@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme inline {
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --color-ink: #14213a;
+  --color-muted: #5a6680;
+  --color-line: #d8dfea;
+  --color-surface: #f3f6fa;
+  --color-available: #0b7a53;
+  --color-pickup: #b45309;
+  --color-trip: #2450c8;
+  --color-stale: #7a8396;
+}
+
+body { @apply bg-surface text-ink font-sans antialiased; }
+:focus-visible { outline: 2px solid var(--color-trip); outline-offset: 2px; }
