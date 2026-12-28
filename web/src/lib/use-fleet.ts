@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { api, API_URL } from "./api";
+import { api, SOCKET_URL } from "./api";
 import { FleetConnection, type ConnectionStatus } from "./fleet-connection";
 import { FleetStore, type Driver } from "./fleet-store";
 
@@ -13,7 +13,9 @@ export function useFleet(onSignedOut: () => void) {
 
   useEffect(() => {
     const connection = new FleetConnection({
-      url: API_URL, store, fetchSnapshot: api.drivers, onStatus: setStatus, onSignedOut,
+      url: SOCKET_URL, store, fetchSnapshot: api.drivers,
+      // The session is read fresh, so a reconnect never uses an outdated CSRF token.
+      fetchTicket: async () => api.socketTicket((await api.me()).csrfToken), onStatus: setStatus, onSignedOut,
     });
     return () => connection.close();
   }, [store, onSignedOut]);

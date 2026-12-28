@@ -2,6 +2,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4210";
+if (process.env.VERCEL && !process.env.NEXT_PUBLIC_API_URL) throw new Error("Set NEXT_PUBLIC_API_URL");
 const tiles = "https://tiles.openfreemap.org";
 const dev = process.env.NODE_ENV === "development";
 
@@ -23,6 +24,8 @@ const config: NextConfig = {
   transpilePackages: ["@fleet/shared"],
   turbopack: { root: path.join(import.meta.dirname, "..") },
   poweredByHeader: false,
+  // The API is reached through this site, so its session cookie is always first-party.
+  rewrites: async () => [{ source: "/api/:path*", destination: `${api}/:path*` }],
   headers: async () => [
     {
       source: "/:path*",

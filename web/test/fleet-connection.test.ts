@@ -9,6 +9,7 @@ let connection: FleetConnection;
 let store: FleetStore;
 let statuses: ConnectionStatus[];
 let failSnapshots: boolean;
+let failTickets: boolean;
 let session: Awaited<ReturnType<typeof app.signIn>>;
 const onSignedOut = vi.fn();
 const statusOf = (id: string) => store.getView().find((d) => d.id === id)?.status;
@@ -19,10 +20,15 @@ beforeEach(async () => {
   store = new FleetStore();
   statuses = [];
   failSnapshots = false;
+  failTickets = false;
   onSignedOut.mockReset();
   connection = new FleetConnection({
     url: app.url, store, onSignedOut, flushMs: 20, retryMs: 50,
     onStatus: (s) => statuses.push(s),
+    fetchTicket: async () => {
+      if (failTickets) throw new Error("network");
+      return session.ticket();
+    },
     fetchSnapshot: async () => {
       if (failSnapshots) throw new Error("network");
       const res = await fetch(`${app.url}/drivers`, { headers: { cookie: session.cookie } });
@@ -31,7 +37,7 @@ beforeEach(async () => {
     },
     socketOptions: {
       transports: ["websocket"], reconnectionDelay: 100,
-      extraHeaders: { origin: ORIGIN, cookie: session.cookie },
+      extraHeaders: { origin: ORIGIN },
     },
   });
   await vi.waitFor(() => expect(statuses.at(-1)).toBe("live"));
@@ -64,4 +70,14 @@ test("when the session ends on the server, the client signs out once and stops",
   await new Promise((r) => setTimeout(r, 200));
   expect(onSignedOut).toHaveBeenCalledOnce();
   expect(app.io.sockets.sockets.size).toBe(0);
+});
+
+test("a failed ticket request is retried and does not sign the user out", async () => {
+  failTickets = true;
+  for (const socket of app.io.sockets.sockets.values()) socket.conn.close();
+  await vi.waitFor(() => expect(statuses.at(-1)).toBe("reconnecting"));
+  await new Promise((r) => setTimeout(r, 400));
+  expect(onSignedOut).not.toHaveBeenCalled();
+  failTickets = false;
+  await vi.waitFor(() => expect(statuses.at(-1)).toBe("live"), 3000);
 });

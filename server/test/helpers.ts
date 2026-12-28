@@ -34,7 +34,13 @@ export async function startApp(options: Partial<AppOptions> = {}) {
     const setCookie = res.headers.get("set-cookie")!;
     const cookie = setCookie.split(";")[0]!;
     const info = (await res.json()) as SessionInfo;
-    return { cookie, setCookie, info, headers: { cookie, "x-csrf-token": info.csrfToken } };
+    const headers = { cookie, "x-csrf-token": info.csrfToken };
+    const ticket = async (): Promise<string> => {
+      const res = await post("/auth/socket-ticket", {}, headers);
+      if (!res.ok) throw Object.assign(new Error("no ticket"), { status: res.status });
+      return ((await res.json()) as { ticket: string }).ticket;
+    };
+    return { cookie, setCookie, info, headers, ticket };
   }
 
   return { ...app, url, post, signIn, events };

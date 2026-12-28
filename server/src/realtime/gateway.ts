@@ -1,7 +1,6 @@
 import type { Server as HttpServer } from "node:http";
 import { UNAUTHENTICATED, type ClientToServerEvents, type ServerToClientEvents } from "@fleet/shared";
 import { Server } from "socket.io";
-import { readSessionToken } from "../api/security.ts";
 import type { AuthService } from "../services/auth-service.ts";
 import type { FleetService } from "../services/fleet-service.ts";
 
@@ -19,9 +18,8 @@ export function createGateway(http: HttpServer, webOrigin: string, auth: AuthSer
     allowRequest: (req, callback) => callback(null, req.headers.origin === webOrigin),
   });
 
-  // The browser sends the HttpOnly cookie with the handshake, so page code never handles a token.
   io.use((socket, next) => {
-    const session = auth.findSession(readSessionToken(socket.request.headers.cookie));
+    const session = auth.redeemSocketTicket(socket.handshake.auth.ticket);
     if (!session) return next(new Error(UNAUTHENTICATED));
     socket.join(sessionRoom(session.key));
     next();

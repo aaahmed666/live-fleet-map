@@ -31,6 +31,10 @@ export function authController(auth: AuthService, log: SecurityLog, secureCookie
 
   router.get("/me", requireSession(auth), (_req, res) => void res.json(toSessionInfo(sessionOf(res))));
 
+  router.post("/socket-ticket", requireSession(auth), requireCsrf(log), (_req, res) => {
+    res.json({ ticket: auth.issueSocketTicket(sessionOf(res)) });
+  });
+
   router.post("/logout", requireSession(auth), requireCsrf(log), (_req, res) => {
     auth.logout(sessionOf(res));
     res.clearCookie(SESSION_COOKIE, cookie);

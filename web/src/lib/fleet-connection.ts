@@ -12,6 +12,8 @@ interface Options {
   url: string;
   store: FleetStore;
   fetchSnapshot: () => Promise<DriverSnapshot[]>;
+  /** Gets a single-use pass. Called for every connection attempt, including reconnects. */
+  fetchTicket: () => Promise<string>;
   onStatus: (status: ConnectionStatus) => void;
   /** The server no longer accepts this session. */
   onSignedOut: () => void;
@@ -31,6 +33,7 @@ export class FleetConnection {
   private readonly options: Options;
   private readonly socket: Socket<ServerToClientEvents, ClientToServerEvents>;
   private readonly timers: ReturnType<typeof setInterval>[];
+  private retry?: ReturnType<typeof setTimeout>;
   private live = false;
   private closed = false;
   private syncId = 0;
@@ -40,7 +43,13 @@ export class FleetConnection {
     const { url, store, flushMs = 1000, retryMs = 5000 } = options;
     options.onStatus("connecting");
 
-    this.socket = io(url, { withCredentials: true, reconnectionDelayMax: 10_000, forceNew: true, ...options.socketOptions });
+    this.socket = io(url, { 
+      // Without a ticket the server refuses the handshake, which is handled in `connect_error`.
+      auth: (send) => void options.fetchTicket().then((ticket) => send({ ticket }), () => send({})),
+      reconnectionDelayMax: 10_000,
+      forceNew: true,
+      ...options.socketOptions,
+    });
     this.socket.on("connect", () => void this.sync());
     this.socket.on("driver:position", (event) => store.queuePosition(event));
     this.socket.on("driver:status", (event) => store.applyStatus(event));
@@ -53,7 +62,11 @@ export class FleetConnection {
       if (reason === "io server disconnect") this.socket.connect();
     });
     this.socket.on("connect_error", (error) => {
-      if (error.message === UNAUTHENTICATED) this.signedOut();
+      if (error.message !== UNAUTHENTICATED) return;
+      // Either the session ended or the ticket request failed. The snapshot tells which: a 401
+      // signs out, and anything else is retried. Socket.IO does not retry a refused handshake.
+      void this.sync();
+      this.retry = setTimeout(() => { if (!this.closed) this.socket.connect(); }, options.retryMs ?? 5000);
     });
 
     this.timers = [
@@ -66,6 +79,7 @@ export class FleetConnection {
   close(): void {
     this.closed = true;
     this.timers.forEach(clearInterval);
+    clearTimeout(this.retry);
     this.socket.disconnect();
   }
 

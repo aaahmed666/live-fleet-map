@@ -5,6 +5,7 @@ import type { UserRepository } from "../data/user-repository.ts";
 import type { SecurityLog } from "../security-log.ts";
 import type { DEMO_USERS } from "../seed.ts";
 import { LoginLimiter } from "./login-limiter.ts";
+import { SocketTickets } from "./socket-tickets.ts";
 
 const derive = promisify(scrypt) as (
   password: string, salt: Uint8Array, length: number, options: ScryptOptions,
@@ -28,6 +29,7 @@ export class AuthService {
   readonly sessionTtlMs: number;
   private readonly scryptN: number;
   private readonly limiter = new LoginLimiter();
+  private readonly tickets = new SocketTickets();
   private readonly decoy = { salt: randomBytes(16), passwordHash: randomBytes(64) };
   /** Called when a session ends for any reason, so its open sockets can be closed. */
   onSessionEnded: (key: string) => void = () => {};
@@ -86,6 +88,16 @@ export class AuthService {
     return token ? this.sessions.findActive(hashToken(token), Date.now()) : null;
   }
 
+  issueSocketTicket(session: Session): string {
+    return this.tickets.issue(session.key);
+  }
+
+  /** The session may have ended since the ticket was issued, so it is looked up again. */
+  redeemSocketTicket(ticket: unknown): Session | null {
+    const key = this.tickets.redeem(ticket);
+    return key ? this.sessions.findActive(key, Date.now()) : null;
+  }
+
   logout(session: Session): void {
     this.end(session.key);
     this.log("logout", { email: session.user.email });
@@ -93,6 +105,7 @@ export class AuthService {
 
   sweep(): void {
     this.limiter.sweep();
+    this.tickets.sweep();
     for (const key of this.sessions.deleteExpired(Date.now())) this.onSessionEnded(key);
   }
 
