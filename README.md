@@ -1,5 +1,7 @@
 # Live fleet map
 
+**Live demo:** https://live-fleet-map.vercel.app (accounts in [server/src/seed.ts](server/src/seed.ts)). The API sleeps when idle, so the first visit can take about a minute.
+
 A dispatch dashboard that follows 300 simulated drivers in Cairo in real time. Dispatchers assign and cancel rides; everyone signed in sees the change at once.
 
 ![Dashboard with the driver list, clustered map and selected driver](docs/dashboard.png)
@@ -69,6 +71,7 @@ Each layer calls only the one below it. Controllers check the request, session a
 ## Limits
 
 - Drivers are simulated and do not follow roads.
+- On the live demo, sign-ins reach the API through Vercel, so the per-address limit counts Vercel's servers rather than each visitor. The per-account limit is not affected.
 - Positions are kept in memory and one API process is assumed. More processes would need Redis for Socket.IO, sign-in limits and positions.
 - The log marks events that need an alert but sends none. That needs a log service.
 - The web page's content security policy still allows inline scripts, which Next.js needs unless each request gets a nonce.

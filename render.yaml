@@ -15,6 +15,7 @@ services:
       - { key: WEB_ORIGIN, sync: false }
       - { key: COOKIE_SECURE, value: "true" }
       - { key: ALLOW_DEMO_USERS, value: "true" }
-      - { key: TRUST_PROXY_HOPS, value: "1" }
+      # Measured on Render: with 1 the API logs an internal address; with 3, the real caller.
+      - { key: TRUST_PROXY_HOPS, value: "3" }
       # One password hash at a time: each needs 128 MB, and the free instance has 512 MB.
       - { key: UV_THREADPOOL_SIZE, value: "1" }
